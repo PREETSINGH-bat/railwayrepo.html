@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Railway Reservation Management System — C Simulation</title>
+<style>
+  :root{
+    --bg:#0b1020; --bg2:#0e1530; --card:#131b33; --card2:#18224a; --line:#263257;
+    --txt:#e7ecff; --muted:#93a0c8; --accent:#6d7cff; --accent2:#8b5cf6;
+    --green:#34d399; --red:#f87171; --amber:#fbbf24; --cyan:#38bdf8;
+    --mono:ui-monospace,'SF Mono','Cascadia Code',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1200px 600px at 80% -10%,#1b2660 0%,var(--bg) 55%);color:var(--txt);
+    font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;min-height:100vh;padding:20px}
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .brand{display:flex;gap:14px;align-items:center}
+  .logo{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#6d7cff,#8b5cf6);
+    display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 8px 24px rgba(109,124,255,.35)}
+  h1{font-size:22px;letter-spacing:.2px}
+  .brand p{color:var(--muted);font-size:13px;margin-top:2px}
+  .mode-switch{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+  .mode-btn{border:0;background:transparent;color:var(--muted);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600}
+  .mode-btn.active{background:linear-gradient(135deg,#6d7cff,#8b5cf6);color:#fff}
+  .sb-options{display:flex;gap:14px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:8px 14px;font-size:12.5px;color:var(--muted);margin-top:8px}
+  .sb-options label{display:flex;align-items:center;gap:6px;cursor:pointer}
+  .sb-options input{accent-color:#8b5cf6}
+  main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}
+  @media(max-width:1080px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .card h3{font-size:14.5px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .col-left,.col-right{display:flex;flex-direction:column;gap:18px;min-width:0}
+  /* stat cards */
+  .stat-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+  .stat .num{font-size:26px;font-weight:800;font-family:var(--mono)}
+  .stat .lbl{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+  .stat.total .num{color:var(--cyan)} .stat.booked .num{color:var(--green)} .stat.avail .num{color:var(--amber)}
+  .bar-wrap{grid-column:1/-1;height:10px;background:#0d1330;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+  .bar{height:100%;background:linear-gradient(90deg,#34d399,#fbbf24,#f87171);width:0%;transition:width .5s}
+  /* tabs */
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .tab{border:1px solid var(--line);background:var(--bg2);color:var(--muted);padding:8px 14px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600}
+  .tab.active{background:#232f66;color:#fff;border-color:#3d4da0}
+  .panel{display:none}
+  .panel.active{display:block}
+  field{display:block;margin-bottom:12px}
+  label.f{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600}
+  input[type=text],input[type=number]{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--txt);
+    padding:10px 12px;border-radius:10px;font-size:14px;outline:none}
+  input:focus{border-color:var(--accent)}
+  .btn{border:0;border-radius:10px;padding:10px 18px;font-size:13.5px;font-weight:700;cursor:pointer;color:#fff;
+    background:linear-gradient(135deg,#6d7cff,#8b5cf6);box-shadow:0 6px 16px rgba(109,124,255,.3)}
+  .btn:hover{filter:brightness(1.1)}
+  .btn.red{background:linear-gradient(135deg,#ef4444,#b91c1c);box-shadow:0 6px 16px rgba(239,68,68,.25)}
+  .btn.amber{background:linear-gradient(135deg,#f59e0b,#d97706)}
+  .btn.ghost{background:var(--bg2);border:1px solid var(--line);color:var(--muted);box-shadow:none}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  /* manifest */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{color:var(--muted);text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:1px;padding:8px;border-bottom:1px solid var(--line)}
+  td{padding:9px 8px;border-bottom:1px solid #1d2647;font-family:var(--mono);font-size:12.5px}
+  tr:hover td{background:#18224a}
+  .idx{color:var(--muted)} .pnr-tag{color:var(--cyan);font-weight:700}
+  .empty-msg{color:var(--muted);text-align:center;padding:18px;font-style:italic;font-size:13px}
+  .x-btn{background:transparent;border:1px solid #5b2737;color:var(--red);border-radius:7px;padding:3px 9px;cursor:pointer;font-size:11px}
+  .x-btn:hover{background:#3a1622}
+  /* presets */
+  .preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:9px}
+  .preset-grid .btn{padding:9px 10px;font-size:12px;width:100%}
+  /* under the hood */
+  .vars{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .chip{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-family:var(--mono);font-size:12.5px}
+  .chip b{color:var(--accent2)}
+  .chip .v{color:var(--green);font-weight:800}
+  #animCaption{min-height:20px;font-size:12.5px;color:var(--amber);font-family:var(--mono);margin-bottom:8px}
+  #arrayGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:7px}
+  .cell{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:7px 8px;min-height:64px;
+    font-family:var(--mono);font-size:10.5px;position:relative;transition:box-shadow .3s,transform .3s,background .3s}
+  .cell .ix{color:#5a67a0;font-size:9.5px}
+  .cell .nm{font-weight:700;color:var(--txt);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}
+  .cell .meta{color:var(--muted);font-size:10px}
+  .cell .pnr{color:var(--cyan);font-weight:700}
+  .cell.empty{opacity:.45}
+  .cell.empty .nm{color:#5a67a0}
+  .cell.hl-new{background:#0d2b22;border-color:var(--green);box-shadow:0 0 14px rgba(52,211,153,.5);transform:scale(1.06)}
+  .cell.hl-match{background:#33260a;border-color:var(--amber);box-shadow:0 0 14px rgba(251,191,36,.55);transform:scale(1.06)}
+  .cell.hl-shift{background:#171d4d;border-color:var(--accent);box-shadow:0 0 14px rgba(109,124,255,.55)}
+  .cell.hl-next{border-color:var(--cyan);border-style:dashed}
+  .cell.hl-clear{background:#2b0d14;border-color:var(--red);border-style:dashed;box-shadow:0 0 12px rgba(248,113,113,.4)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:11px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  /* console */
+  .console-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .console-head .btn{padding:5px 11px;font-size:11px;margin-left:6px}
+  #clog{background:#070b1a;border:1px solid var(--line);border-radius:12px;padding:12px;height:250px;overflow-y:auto;
+    font-family:var(--mono);font-size:12px;line-height:1.65}
+  #clog .out{color:#c8d3f5}
+  #clog .in{color:var(--cyan)}
+  #clog .in::before{content:'scanf > ';color:#4b5a8f}
+  #clog .note{color:var(--accent2)}
+  #clog .sys{color:#5a67a0;font-style:italic}
+  #clog .head{color:var(--amber)}
+  #clog .ok{color:var(--green)}
+  #clog .err{color:var(--red)}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px;line-height:1.6}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">🚆</div>
+    <div>
+      <h1>Railway Reservation Management System</h1>
+      <p>Cambridge Institute of Technology · Interactive C Program Simulation</p>
+    </div>
+  </div>
+  <div>
+    <div class="mode-switch">
+      <button id="modeStrict" class="mode-btn active">Strict C Mode</button>
+      <button id="modeSandbox" class="mode-btn">Sandbox Mode ✨</button>
+    </div>
+    <div id="sbOptions" class="sb-options hidden">
+      <label><input type="checkbox" id="sbSeat"> Lowest-free-seat allocation</label>
+      <label><input type="checkbox" id="sbVal"> Input validation</label>
+      <label><input type="checkbox" id="sbPersist"> localStorage persistence</label>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="col-left">
+    <div class="card stat-cards">
+      <div class="stat total"><div class="num" id="stTotal">50</div><div class="lbl">Total Seats</div></div>
+      <div class="stat booked"><div class="num" id="stBooked">0</div><div class="lbl">Booked Seats</div></div>
+      <div class="stat avail"><div class="num" id="stAvail">50</div><div class="lbl">Available Seats</div></div>
+      <div class="bar-wrap"><div class="bar" id="stBar"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="book">🎫 Book Ticket</button>
+        <button class="tab" data-tab="cancel">❌ Cancel Ticket</button>
+        <button class="tab" data-tab="search">🔎 Search by PNR</button>
+        <button class="tab" data-tab="avail">📊 Availability</button>
+        <button class="tab" data-tab="manifest">📋 Manifest</button>
+      </div>
+
+      <div id="panel-book" class="panel active">
+        <field><label class="f">Passenger Name (char[50])</label><input type="text" id="bkName" placeholder="e.g. Rahul Kumar" maxlength="50"></field>
+        <field><label class="f">Age (int)</label><input type="number" id="bkAge" placeholder="e.g. 20" min="1" max="120"></field>
+        <button class="btn" id="btnBook">Book Ticket</button>
+        <p class="hint">C logic: if <code>count &gt;= 50</code> → "All seats are booked!". Otherwise <code>pnr = nextPNR++</code>, <code>seat = count + 1</code>, store at <code>p[count]</code>, then <code>count++</code>.</p>
+      </div>
+
+      <div id="panel-cancel" class="panel">
+        <field><label class="f">PNR to cancel (int)</label><input type="number" id="cnPnr" placeholder="e.g. 1001"></field>
+        <button class="btn red" id="btnCancel">Cancel Ticket</button>
+        <p class="hint">C logic: linear search <code>p[0..count-1]</code> for the PNR; if found, shift <code>p[j] = p[j+1]</code> leftward and <code>count--</code>. Watch the Memory Inspector animate the shift.</p>
+      </div>
+
+      <div id="panel-search" class="panel">
+        <field><label class="f">PNR to search (int)</label><input type="number" id="sePnr" placeholder="e.g. 1002"></field>
+        <button class="btn amber" id="btnSearch">Search Ticket</button>
+        <p class="hint">C logic: scan <code>p[0..count-1]</code> comparing <code>p[i].pnr</code>; matching slot is highlighted in the Memory Inspector.</p>
+      </div>
+
+      <div id="panel-avail" class="panel">
+        <p class="hint" style="margin-top:0">Live counts are shown in the cards above (they re-render on every state change, just like calling <code>checkAvailability()</code>).</p>
+        <button class="btn amber" id="btnAvail">Run checkAvailability() in Console</button>
+      </div>
+
+      <div id="panel-manifest" class="panel">
+        <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Index</th><th>PNR</th><th>Name</th><th>Age</th><th>Seat</th><th></th></tr></thead>
+          <tbody id="manifestBody"></tbody>
+        </table>
+        </div>
+        <div id="manifestEmpty" class="empty-msg">No Bookings Available!</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>⚡ Quick Test / Demo Presets</h3>
+      <div class="preset-grid">
+        <button class="btn" id="prRahul">Book Rahul Kumar (20)</button>
+        <button class="btn" id="prAnita">Book Anita Rao (22)</button>
+        <button class="btn amber" id="prFill">Fill to 50 + try 51st</button>
+        <button class="btn ghost" id="prBadSearch">Search invalid PNR 9999</button>
+        <button class="btn ghost" id="prBadCancel">Cancel invalid PNR 9999</button>
+        <button class="btn ghost" id="prCancelFirst">Cancel PNR 1001 (demo shift)</button>
+        <button class="btn red" id="prReset">Reset All State</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="col-right">
+    <div class="card">
+      <h3>🔍 Under the Hood — Memory Inspector <span style="font-weight:400;color:var(--muted);font-size:12px">struct Passenger p[50]</span></h3>
+      <div class="vars">
+        <div class="chip">int count = <b class="v" id="vCount">0</b></div>
+        <div class="chip">int nextPNR = <b class="v" id="vPnr">1001</b></div>
+        <div class="chip">#define MAX <b>50</b></div>
+      </div>
+      <div id="animCaption"></div>
+      <div id="arrayGrid"></div>
+      <div class="legend">
+        <span><span class="dot" style="background:#34d399"></span> newly booked</span>
+        <span><span class="dot" style="background:#fbbf24"></span> search match</span>
+        <span><span class="dot" style="background:#6d7cff"></span> left-shift copy</span>
+        <span><span class="dot" style="background:#f87171"></span> cleared slot</span>
+        <span><span class="dot" style="background:#263257"></span> empty (uninitialized)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="console-head">
+        <h3 style="margin:0">🖥️ C Console Output <span style="font-weight:400;color:var(--muted);font-size:12px">printf / scanf trace</span></h3>
+        <div><button class="btn ghost" id="btnMenu">Show Menu</button><button class="btn ghost" id="btnClear">Clear</button></div>
+      </div>
+      <div id="clog"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Faithful simulation of the C project: <code>struct Passenger p[50]</code> · <code>bookTicket()</code> · <code>cancelTicket()</code> ·
+  <code>checkAvailability()</code> · <code>searchTicket()</code> · <code>displayPassengers()</code><br>
+  Strict C Mode reproduces the original behavior exactly — including the known quirk that <code>seat = count + 1</code> can reuse a seat number after cancellations.
+</footer>
+<script>
+'use strict';
+/* ===== State model mirroring the C globals ===== */
+const MAX = 50;
+let p = Array(MAX).fill(null);   // struct Passenger p[50] — slot i holds {pnr,name,age,seat} or null
+let count = 0;                   // int count = 0
+let nextPNR = 1001;              // int nextPNR = 1001
+
+/* Sandbox-mode options (Future Improvements preview) */
+let sandboxMode = false;
+let sbSeat = false, sbVal = false, sbPersist = false;
+
+/* ===== DOM refs ===== */
+const $ = id => document.getElementById(id);
+const logBox = $('clog');
+
+/* ===== C console log ===== */
+let menuShown = true;
+function logLine(html, cls='out'){ const d=document.createElement('div'); d.className=cls; d.innerHTML=html; logBox.appendChild(d); logBox.scrollTop=logBox.scrollHeight; }
+function printf(s){ logLine(escapeHtml(s)); }
+function scanfEcho(s){ logLine(escapeHtml(s),'in'); }
+function escapeHtml(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function printMenu(){
+  printf('======================================','head');
+  printf('   RAILWAY RESERVATION SYSTEM','head');
+  printf(' Cambridge Institute of Technology','head');
+  printf('======================================','head');
+  printf('1. Book Ticket');
+  printf('2. Cancel Ticket');
+  printf('3. Check Availability');
+  printf('4. Search Ticket');
+  printf('5. Display Passengers');
+  printf('6. Exit');
+  printf('Enter your choice: ');
+}
+
+/* ===== Highlight helpers ===== */
+let hl = {newIdx:-1, matchIdx:-1, shiftIdx:-1, clearedIdx:-1, nextIdx:-1};
+let cancelGen = 0;   // generation guard so a pending shift animation never corrupts a reset/new cancel
+function caption(t){ $('animCaption').textContent = t||''; }
+
+/* ===== Render ===== */
+function renderAll(){
+  $('stTotal').textContent = MAX;
+  $('stBooked').textContent = count;
+  $('stAvail').textContent = MAX - count;
+  $('stBar').style.width = (count/MAX*100)+'%';
+  $('vCount').textContent = count;
+  $('vPnr').textContent = nextPNR;
+  renderGrid();
+  renderManifest();
+  if(sbPersist && sandboxMode) persist();
+}
+function renderGrid(){
+  const g = $('arrayGrid'); g.innerHTML='';
+  for(let i=0;i<MAX;i++){
+    const c = document.createElement('div'); c.className='cell';
+    const rec = p[i];
+    if(rec){
+      c.innerHTML = `<span class="ix">p[${i}]</span><div class="nm">${escapeHtml(rec.name)}</div><div class="meta"><span class="pnr">PNR ${rec.pnr}</span> · age ${rec.age} · seat ${rec.seat}</div>`;
+    } else {
+      c.innerHTML = `<span class="ix">p[${i}]</span><div class="nm">—</div><div class="meta">empty</div>`;
+    }
+    if(i===count && !rec) { c.classList.add('hl-next'); c.title='next insertion index (p[count])'; }
+    if(rec && rec.seat) c.classList.add('occ');
+    if(i===hl.newIdx) c.classList.add('hl-new');
+    if(i===hl.matchIdx) c.classList.add('hl-match');
+    if(i===hl.shiftIdx) c.classList.add('hl-shift');
+    if(i===hl.clearedIdx) c.classList.add('hl-clear');
+    g.appendChild(c);
+  }
+}
+function renderManifest(){
+  const tb = $('manifestBody'); tb.innerHTML='';
+  $('manifestEmpty').classList.toggle('hidden', count!==0);
+  for(let i=0;i<count;i++){
+    const r=p[i], tr=document.createElement('tr');
+    tr.innerHTML = `<td class="idx">p[${i}]</td><td class="pnr-tag">${r.pnr}</td><td>${escapeHtml(r.name)}</td><td>${r.age}</td><td>${r.seat}</td>
+      <td><button class="x-btn" data-del="${r.pnr}">Cancel</button></td>`;
+    tb.appendChild(tr);
+  }
+}
+$('manifestBody').addEventListener('click', e=>{
+  const b=e.target.closest('[data-del]'); if(!b) return;
+  $('cnPnr').value=b.dataset.del; switchTab('cancel'); cancelTicket(b.dataset.del);
+});
+
+/* ===== C function: bookTicket() ===== */
+function bookTicket(name, age){
+  hl = {newIdx:-1,matchIdx:-1,shiftIdx:-1,clearedIdx:-1,nextIdx:-1};
+  if(sandboxMode && sbVal){
+    if(!name || !name.trim()){ printf('Invalid input: name cannot be empty!','err'); caption(''); renderAll(); return; }
+    if(!Number.isInteger(age) || age<=0 || age>120){ printf('Invalid input: age must be between 1 and 120!','err'); caption(''); renderAll(); return; }
+    name = name.trim().slice(0,50);
+  }
+  if(count >= MAX){
+    printf('All seats are booked!','err');
+    caption('');
+    renderAll(); return;
+  }
+  scanfEcho(`Name: ${name}`);
+  scanfEcho(`Age: ${age}`);
+  const rec = { pnr: nextPNR++, name: name, age: age, seat: sbSeat && sandboxMode ? lowestFreeSeat() : count + 1 };
+  if(sandboxMode && sbSeat){
+    printf('[sandbox] seat allocated via lowest-free-seat strategy','note');
+  } else {
+    // strict-mode known quirk: seat = count+1 can collide with a seat still held after a cancel
+    const usedSeats = p.slice(0,count).map(r=>r.seat);
+    if(usedSeats.includes(rec.seat))
+      printf(`[note] strict C behavior: seat = count + 1 — seat ${rec.seat} is already held by another passenger (known quirk)`,'note');
+  }
+  p[count] = rec;
+  const idx = count; count++;
+  hl.newIdx = idx;
+  caption(`p[${idx}] = { pnr=${rec.pnr}, name="${rec.name}", age=${rec.age}, seat=${rec.seat} }  →  count = ${count}`);
+  printf('Ticket Booked Successfully!','ok');
+  printf(`PNR: ${rec.pnr} | Seat Number: ${rec.seat}`);
+  renderAll();
+  setTimeout(()=>{ if(hl.newIdx===idx){hl.newIdx=-1; renderGrid();} }, 2600);
+}
+function lowestFreeSeat(){
+  const used = new Set(p.slice(0,count).map(r=>r.seat));
+  for(let s=1;s<=MAX;s++) if(!used.has(s)) return s;
+  return count+1;
+}
+
+/* ===== C function: cancelTicket() ===== */
+function cancelTicket(pnrRaw){
+  hl = {newIdx:-1,matchIdx:-1,shiftIdx:-1,clearedIdx:-1,nextIdx:-1};
+  const gen = ++cancelGen;
+  const pnr = parseInt(pnrRaw,10);
+  scanfEcho(`Enter PNR to cancel: ${Number.isNaN(pnr)?'':pnr}`);
+  let i = -1;
+  for(let k=0;k<count;k++){ if(p[k].pnr===pnr){ i=k; break; } }
+  if(i===-1){ printf('Ticket Not Found!','err'); caption(''); renderAll(); return; }
+  hl.matchIdx = i;
+  caption(`Found PNR ${pnr} at p[${i}] — running left-shift: p[j] = p[j+1] ...`);
+  renderGrid();
+  const steps = [];
+  for(let j=i;j<=count-2;j++) steps.push(j);
+  let t=0;
+  function step(){
+    if(gen!==cancelGen) return;
+    if(t<steps.length){
+      const j=steps[t]; p[j]=p[j+1]; hl.shiftIdx=j; hl.matchIdx=-1;
+      caption(`p[${j}] = p[${j+1}]  (copy "${p[j]?p[j].name:''}" left)`);
+      renderAll(); t++; setTimeout(step, 420);
+    } else {
+      hl.shiftIdx=-1;
+      hl.clearedIdx = count-1;
+      p[count-1]=null; count--;
+      caption(`Stale record cleared at p[${count}] — count = ${count}. "Ticket Cancelled Successfully!"`);
+      printf('Ticket Cancelled Successfully!','ok');
+      renderAll();
+      setTimeout(()=>{ hl.clearedIdx=-1; caption(''); renderGrid(); }, 2600);
+    }
+  }
+  if(steps.length===0){
+    // cancelled the last element: no shifting needed
+    setTimeout(()=>{ if(gen!==cancelGen) return; hl.matchIdx=-1; hl.clearedIdx=count-1; p[count-1]=null; count--;
+      caption(`Cancelled last record — no shift needed. count = ${count}.`);
+      printf('Ticket Cancelled Successfully!','ok'); renderAll();
+      setTimeout(()=>{hl.clearedIdx=-1;caption('');renderGrid();},2600);
+    }, 650);
+    return;
+  }
+  setTimeout(step, 650);
+}
+
+/* ===== C function: checkAvailability() ===== */
+function checkAvailability(){
+  printf('--- Check Availability ---','head');
+  printf(`Total Seats: ${MAX}`);
+  printf(`Booked Seats: ${count}`);
+  printf(`Available Seats: ${MAX - count}`);
+  $('stBar').animate([{opacity:.4},{opacity:1}],400);
+}
+
+/* ===== C function: searchTicket() ===== */
+function searchTicket(pnrRaw){
+  hl = {newIdx:-1,matchIdx:-1,shiftIdx:-1,clearedIdx:-1,nextIdx:-1};
+  const pnr = parseInt(pnrRaw,10);
+  scanfEcho(`Enter PNR to search: ${Number.isNaN(pnr)?'':pnr}`);
+  for(let i=0;i<count;i++){
+    if(p[i].pnr===pnr){
+      hl.matchIdx=i;
+      caption(`PNR ${pnr} found at p[${i}]`);
+      printf('--- Ticket Found ---','head');
+      printf(`Name: ${p[i].name}`);
+      printf(`Age: ${p[i].age}`);
+      printf(`PNR: ${p[i].pnr}`);
+      printf(`Seat Number: ${p[i].seat}`);
+      renderAll();
+      setTimeout(()=>{ hl.matchIdx=-1; caption(''); renderGrid(); }, 2600);
+      return;
+    }
+  }
+  caption('');
+  printf('Ticket Not Found!','err');
+  renderAll();
+}
+
+/* ===== C function: displayPassengers() ===== */
+function displayPassengers(){
+  printf('--- Passenger List ---','head');
+  if(count===0){ printf('No Bookings Available!','err'); return; }
+  printf('PNR   Name                  Age  Seat');
+  for(let i=0;i<count;i++){
+    const r=p[i];
+    printf(`${String(r.pnr).padEnd(6)}${r.name.padEnd(22)}${String(r.age).padEnd(5)}${r.seat}`);
+  }
+}
+
+/* ===== Sandbox persistence ===== */
+function persist(){ try{ localStorage.setItem('rrms_state', JSON.stringify({p:p.slice(0,count),count,nextPNR})); }catch(e){} }
+function restore(){ try{ const s=JSON.parse(localStorage.getItem('rrms_state')||'null'); if(s){ p=s.p.concat(Array(MAX-s.p.length).fill(null)); count=s.count; nextPNR=s.nextPNR; return true; } }catch(e){} return false; }
+
+/* ===== UI wiring ===== */
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='panel-'+id));
+}
+$('btnBook').addEventListener('click', ()=>{
+  const name=$('bkName').value.trim();
+  const ageRaw=$('bkAge').value;
+  if(!sandboxMode || !sbVal){
+    if(!name || !ageRaw){ printf('[scanf blocked] please enter name and age','sys'); return; }
+    bookTicket(name, parseInt(ageRaw,10));
+  } else { bookTicket(name, ageRaw===''?NaN:parseInt(ageRaw,10)); }
+});
+$('bkAge').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnBook').click(); });
+$('btnCancel').addEventListener('click', ()=>cancelTicket($('cnPnr').value));
+$('cnPnr').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnCancel').click(); });
+$('btnSearch').addEventListener('click', ()=>searchTicket($('sePnr').value));
+$('sePnr').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnSearch').click(); });
+$('btnAvail').addEventListener('click', checkAvailability);
+
+$('prRahul').addEventListener('click', ()=>{ $('bkName').value='Rahul Kumar'; $('bkAge').value='20'; bookTicket('Rahul Kumar',20); });
+$('prAnita').addEventListener('click', ()=>{ $('bkName').value='Anita Rao'; $('bkAge').value='22'; bookTicket('Anita Rao',22); });
+$('prBadSearch').addEventListener('click', ()=>{ $('sePnr').value='9999'; searchTicket('9999'); });
+$('prBadCancel').addEventListener('click', ()=>{ $('cnPnr').value='9999'; cancelTicket('9999'); });
+$('prCancelFirst').addEventListener('click', ()=>{ $('cnPnr').value='1001'; cancelTicket('1001'); });
+$('prFill').addEventListener('click', ()=>{
+  const names=['Vikram Singh','Priya Nair','Arun Patel','Sneha Das','Ravi Menon','Kavya Iyer','Rahul Verma','Neha Gupta','Arjun Reddy','Meera Joshi','Suresh Rao','Divya Kar'];
+  let n=0;
+  function fillOne(){
+    if(count < MAX){
+      bookTicket(names[n % names.length] + (n>=names.length?(' '+(Math.floor(n/names.length)+1)):''), 18 + (n % 40));
+      n++; setTimeout(fillOne, 40);
+    } else {
+      printf('>>> Attempting 51st booking to test capacity guard...','sys');
+      bookTicket('Overflow Tester', 30);
+    }
+  }
+  fillOne();
+});
+$('prReset').addEventListener('click', ()=>{
+  p=Array(MAX).fill(null); count=0; nextPNR=1001; cancelGen++;
+  hl={newIdx:-1,matchIdx:-1,shiftIdx:-1,clearedIdx:-1,nextIdx:-1}; caption('');
+  if(sandboxMode && sbPersist){ try{localStorage.removeItem('rrms_state');}catch(e){} }
+  printf('System reset: count = 0, nextPNR = 1001','sys');
+  renderAll();
+});
+
+$('btnClear').addEventListener('click', ()=>{ logBox.innerHTML=''; menuShown=false; });
+$('btnMenu').addEventListener('click', printMenu);
+
+/* mode toggle */
+$('modeStrict').addEventListener('click', ()=>setMode(false));
+$('modeSandbox').addEventListener('click', ()=>setMode(true));
+$('sbSeat').addEventListener('change', e=>{ sbSeat=e.target.checked; printf(`[sandbox] lowest-free-seat allocation ${sbSeat?'ON':'OFF'}`,'note'); renderAll(); });
+$('sbVal').addEventListener('change', e=>{ sbVal=e.target.checked; printf(`[sandbox] input validation ${sbVal?'ON':'OFF'}`,'note'); });
+$('sbPersist').addEventListener('change', e=>{ sbPersist=e.target.checked; printf(`[sandbox] localStorage persistence ${sbPersist?'ON':'OFF'}`,'note'); if(sbPersist) persist(); });
+function setMode(sb){
+  sandboxMode=sb;
+  $('modeStrict').classList.toggle('active',!sb);
+  $('modeSandbox').classList.toggle('active',sb);
+  $('sbOptions').classList.toggle('hidden',!sb);
+  if(!sb){ sbSeat=false; sbVal=false; sbPersist=false; $('sbSeat').checked=$('sbVal').checked=$('sbPersist').checked=false; }
+  printf(sb?'[sandbox mode] Future-improvements preview enabled (state preserved)':'[strict mode] Original C behavior restored','sys');
+  renderAll();
+}
+
+/* boot */
+if(restore()){
+  printf('[sandbox] Previous session restored from localStorage','note');
+} else {
+  printf('System initialized: MAX = 50, count = 0, nextPNR = 1001','sys');
+}
+printMenu();
+renderAll();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
